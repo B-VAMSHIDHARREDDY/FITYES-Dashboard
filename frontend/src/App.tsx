@@ -13,6 +13,10 @@ const DealsBoardPage = lazy(() => import("@/features/deals/DealsBoardPage"));
 const DealDetailPage = lazy(() => import("@/features/deals/DealDetailPage"));
 const MarketPage = lazy(() => import("@/features/market/MarketPage"));
 const PartnersPage = lazy(() => import("@/features/partners/PartnersPage"));
+const CommunicationsPage = lazy(() => import("@/features/comms/CommunicationsPage"));
+const RentPage = lazy(() => import("@/features/rent/RentPage"));
+const ProjectDetailPage = lazy(() => import("@/features/projects/ProjectDetailPage"));
+const PartnerDetailPage = lazy(() => import("@/features/partners/PartnerDetailPage"));
 
 function PageFallback() {
   return (
@@ -59,10 +63,14 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: page(<DeskPage />) },
       { path: "listings", element: page(<ListingsPage />) },
+      { path: "listings/:projectGid", element: page(<ProjectDetailPage />) },
       { path: "deals", element: page(<DealsBoardPage />) },
       { path: "deals/:dealId", element: page(<DealDetailPage />) },
       { path: "market", element: page(<MarketPage />) },
+      { path: "communications", element: page(<CommunicationsPage />) },
+      { path: "rent", element: page(<RentPage />) },
       { path: "partners", element: page(<PartnersPage />) },
+      { path: "partners/:clientId", element: page(<PartnerDetailPage />) },
       { path: "*", element: <NotFound /> },
     ],
   },

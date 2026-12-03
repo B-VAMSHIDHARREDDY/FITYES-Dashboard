@@ -34,6 +34,15 @@ export function PropertyDrawer({ property, onClose }: { property: Property; onCl
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // keep the page behind the drawer from scrolling (on phones the drawer covers the full screen)
+  useEffect(() => {
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
   const save = (body: { list_price?: number; status?: ListingStatus }) =>
     update.mutate(body, { onSuccess: (next) => { setP(next); setPrice(String(next.list_price)); } });
 
@@ -59,7 +68,7 @@ export function PropertyDrawer({ property, onClose }: { property: Property; onCl
         role="dialog"
         aria-modal="true"
         aria-label={p.title}
-        className="fixed top-0 right-0 bottom-0 z-50 flex w-full max-w-md flex-col overflow-y-auto border-l border-line bg-surface-solid p-5 shadow-2xl"
+        className="fixed top-0 right-0 bottom-0 z-50 flex w-full max-w-md flex-col overflow-y-auto overscroll-contain border-l border-line bg-surface-solid p-4 shadow-2xl sm:p-5"
         initial={{ x: "100%" }}
         animate={{ x: 0 }}
         exit={{ x: "100%" }}
@@ -70,7 +79,7 @@ export function PropertyDrawer({ property, onClose }: { property: Property; onCl
           <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}><X size={16} /></button>
         </div>
         <div className="mt-4">
-          <Cover key={photo.src} p={p} photo={photo} className="h-56" size="full" eager />
+          <Cover key={photo.src} p={p} photo={photo} className="h-48 sm:h-56" size="full" eager />
           <div className="mt-2 grid grid-cols-4 gap-2">
             {gallery.map((g, i) => (
               <button
@@ -90,7 +99,7 @@ export function PropertyDrawer({ property, onClose }: { property: Property; onCl
         </div>
         <h2 className="mt-4 text-xl font-medium">{p.title}</h2>
         <p className="text-sm text-ink-3">{p.address}, {p.zip_code} {p.city} · {p.neighborhood}</p>
-        <p className="tabular mt-3 text-3xl font-semibold tracking-tight">{money(p.sold_price ?? p.list_price)}</p>
+        <p className="tabular mt-3 text-[1.7rem] font-semibold tracking-tight sm:text-3xl">{money(p.sold_price ?? p.list_price)}</p>
         {p.sold_price && <p className="text-xs text-ink-3">{t("drawer.soldOn", { date: p.sold_at ? longDate(p.sold_at) : "—", price: money(p.list_price) })}</p>}
 
         <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-line p-4 text-sm">
@@ -113,7 +122,7 @@ export function PropertyDrawer({ property, onClose }: { property: Property; onCl
           <div className="mt-4 rounded-2xl border border-line p-4">
             <p className="text-sm font-medium">{t("drawer.manage")}</p>
             <div className="mt-3 flex gap-2">
-              <input className="field tabular flex-1" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ""))} aria-label={t("drawer.listPrice")} />
+              <input className="field tabular min-w-0 flex-1" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ""))} aria-label={t("drawer.listPrice")} />
               <button className="btn btn-primary" disabled={!priceChanged || update.isPending} onClick={() => save({ list_price: priceNum })}>{t("drawer.updatePrice")}</button>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -131,9 +140,9 @@ export function PropertyDrawer({ property, onClose }: { property: Property; onCl
           <div className="mt-4">
             <p className="mb-2 text-sm font-medium">{t("drawer.deals")}</p>
             {related.map((d) => (
-              <Link key={d.id} to={`/deals/${d.id}`} className="mb-2 flex items-center justify-between rounded-xl border border-line p-3 text-sm hover:border-brand-text/40">
-                <span>{d.client_name}</span>
-                <Pill tone="brand">{stageLabel(t, d.stage)}</Pill>
+              <Link key={d.id} to={`/deals/${d.id}`} className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm hover:border-brand-text/40">
+                <span className="min-w-0 truncate">{d.client_name}</span>
+                <Pill tone="brand" className="shrink-0">{stageLabel(t, d.stage)}</Pill>
               </Link>
             ))}
           </div>

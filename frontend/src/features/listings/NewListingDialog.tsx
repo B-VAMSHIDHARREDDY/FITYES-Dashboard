@@ -180,11 +180,11 @@ export function NewListingDialog({ onClose }: { onClose: () => void }) {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 14 }}
         transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
-        className="relative flex max-h-[min(92vh,880px)] w-full max-w-3xl flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface-solid shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)]"
+        className="relative flex max-h-[min(92vh,880px)] supports-[height:100dvh]:max-h-[min(94dvh,880px)] w-full max-w-3xl flex-col overflow-hidden rounded-[1.4rem] sm:rounded-[1.75rem] border border-line bg-surface-solid shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)]"
       >
         {/* header */}
-        <header className="flex items-center gap-3 border-b border-line px-6 py-4">
-          <span className="grid size-10 place-items-center rounded-2xl bg-brand text-brand-ink">
+        <header className="flex items-center gap-3 border-b border-line px-4 py-3.5 sm:px-6 sm:py-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand text-brand-ink">
             <Sparkles size={18} />
           </span>
           <div className="min-w-0 flex-1">
@@ -195,9 +195,9 @@ export function NewListingDialog({ onClose }: { onClose: () => void }) {
         </header>
 
         {/* body */}
-        <div className="scrollbar-thin grid gap-7 overflow-y-auto px-6 py-6">
+        <div className="scrollbar-thin grid gap-7 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 sm:py-6">
           <Section step={1} title={L("new.step1")}>
-            <div role="radiogroup" aria-label={t("listings.type")} className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div role="radiogroup" aria-label={t("listings.type")} className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:grid-cols-5">
               {TYPES.map(({ value, icon: Icon }) => {
                 const on = form.property_type === value;
                 return (
@@ -293,13 +293,13 @@ export function NewListingDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* footer */}
-        <footer className="flex flex-wrap items-center gap-3 border-t border-line bg-surface-muted px-6 py-3.5">
+        <footer className="flex flex-wrap items-center gap-3 border-t border-line bg-surface-muted px-4 py-3 sm:px-6 sm:py-3.5">
           <div className="tabular min-w-0 text-xs text-ink-3">
             <span className="font-semibold text-ink">{money(form.list_price || 0)}</span>
             {" · "}{number(form.area_sqm || 0)} m²
             {perSqm > 0 && <> · <span className="text-brand-text">{t("new.perSqm", { v: money(perSqm) })}</span></>}
           </div>
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex gap-2 max-[420px]:w-full max-[420px]:[&>button]:flex-1 max-[420px]:[&>button]:justify-center">
             <button type="button" className="btn btn-ghost" onClick={onClose}>{t("common.cancel")}</button>
             <button className="btn btn-primary" disabled={create.isPending}>
               <Plus size={15} /> {create.isPending ? t("new.publishing") : t("new.publish")}

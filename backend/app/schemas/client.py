@@ -11,6 +11,7 @@ class PartnerOut(Schema):
     id: int
     name: str
     email: str | None
+    phone: str | None = None
     street: str | None
     postal_code: str | None
     city: str | None

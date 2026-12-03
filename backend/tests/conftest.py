@@ -6,7 +6,8 @@ DATABASE_URL must be set before any `app.*` import, since settings bind at impor
 import os
 from pathlib import Path
 
-DB_FILE = Path(__file__).parent / "test.db"
+# TEST_DB_FILE lets parallel test runs use separate files (they drop/recreate all tables per test).
+DB_FILE = Path(os.environ.get("TEST_DB_FILE") or Path(__file__).parent / "test.db").resolve()
 os.environ["DATABASE_URL"] = f"sqlite:///{DB_FILE.as_posix()}"
 
 import pytest  # noqa: E402

@@ -66,17 +66,17 @@ def _to_json(value: Any) -> Any:
     return value
 
 
-def dump(engine: Engine) -> dict:
-    """Serialize every demo table to a JSON-ready dict."""
-    tables: dict[str, list[dict]] = {}
+def dump(engine: Engine, tables: list[Table] | None = None) -> dict:
+    """Serialize every demo table (or the given tables) to a JSON-ready dict."""
+    out: dict[str, list[dict]] = {}
     with engine.connect() as conn:
-        for table in sample_tables():
+        for table in tables if tables is not None else sample_tables():
             rows = conn.execute(select(table).order_by(*table.primary_key.columns)).mappings()
-            tables[table.name] = [{k: _to_json(v) for k, v in row.items()} for row in rows]
+            out[table.name] = [{k: _to_json(v) for k, v in row.items()} for row in rows]
     return {
         "version": FORMAT_VERSION,
         "generated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
-        "tables": tables,
+        "tables": out,
     }
 
 
@@ -85,8 +85,10 @@ def _add_months(d: date, months: int) -> date:
     return date(y, m + 1, 1)
 
 
-def load(engine: Engine, data: dict, *, now: datetime | None = None) -> None:
-    """Insert the JSON rows, moving every date forward by the time since the file was generated."""
+def load(engine: Engine, data: dict, *, now: datetime | None = None, tables: list[Table] | None = None,
+         shift_dates: bool = True) -> None:
+    """Insert the JSON rows. With `shift_dates` (demo data), every date moves forward by the time since the
+    file was generated, so relative dates ("due in 3 days") stay relative."""
     if data.get("version") != FORMAT_VERSION:
         raise ValueError(f"Unsupported sample data version: {data.get('version')}")
     now = (now or datetime.now(UTC)).replace(tzinfo=None)
@@ -94,9 +96,11 @@ def load(engine: Engine, data: dict, *, now: datetime | None = None) -> None:
     delta = now - generated
     day_shift = timedelta(days=(now.date() - generated.date()).days)
     month_shift = (now.year * 12 + now.month) - (generated.year * 12 + generated.month)
+    if not shift_dates:
+        delta, day_shift, month_shift = timedelta(0), timedelta(0), 0
 
     with engine.begin() as conn:
-        for table in sample_tables():
+        for table in tables if tables is not None else sample_tables():
             rows = data["tables"].get(table.name, [])
             if not rows:
                 continue

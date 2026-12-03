@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.errors import DomainError
 from app.core.security import ensure_initial_admin
 from app.db.session import engine
+from app.services import asana_sync
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("fityes")
@@ -29,6 +30,7 @@ async def lifespan(_: FastAPI):
             log.warning("users table missing - run `alembic upgrade head`, then restart to create the admin")
     except SQLAlchemyError as exc:
         log.error("Could not check for an initial admin user: %s", exc)
+    asana_sync.start_timer()  # no-op unless ASANA_TOKEN is set
     yield
 
 

@@ -33,6 +33,15 @@ def list_clients(
     return Page[PartnerOut](items=rows, total=total, page=page, page_size=page_size)
 
 
+@router.get("/{client_id}", response_model=PartnerOut)
+def get_client(client_id: int, db: DbSession):
+    """One partner (detail page)."""
+    client = db.get(Client, client_id)
+    if client is None:
+        raise NotFoundError(f"Partner {client_id} not found")
+    return client
+
+
 @router.patch("/{client_id}", response_model=PartnerOut)
 def update_client(client_id: int, payload: PartnerUpdate, db: DbSession):
     """Fill in missing partner fields (only the fields sent are changed)."""

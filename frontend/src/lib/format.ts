@@ -22,6 +22,9 @@ function nf(key: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
 }
 
 export const money = (n: number) => nf("eur0", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+/** EUR with cents, e.g. rent per m²: "10,16 €" / "€10.16". */
+export const moneyCents = (n: number) =>
+  nf("eur2", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 export const moneyCompact = (n: number) =>
   Math.abs(n) < 10_000
     ? money(n)

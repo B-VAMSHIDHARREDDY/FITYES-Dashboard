@@ -1,29 +1,29 @@
 import { motion } from "framer-motion";
-import { Bell, ChevronDown, FlaskConical, LogOut, Moon, Plus, Search, Sun, Volume2, VolumeX } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { Bell, ChevronDown, FlaskConical, LogOut, Moon, Search, Sun, Volume2, VolumeX } from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
-import { useNavCounts } from "@/api/hooks";
 import { Popover } from "@/components/ui/Popover";
+import { usePartnerOverview } from "@/features/desk/api";
 import type { MessageKey } from "@/i18n/en";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/cn";
 import type { Lang } from "@/lib/format";
 import { sound } from "@/lib/sound";
+import { isProjectSection } from "./projectSections";
 import { useAuth } from "@/providers/AuthProvider";
 import { useSampleData } from "@/providers/useSampleData";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useSoundPrefs } from "@/providers/useSound";
 
-const TABS: { to: string; label: MessageKey; count: "listings" | "deals" | null }[] = [
-  { to: "/", label: "nav.desk", count: null },
-  { to: "/listings", label: "nav.listings", count: "listings" },
-  { to: "/deals", label: "nav.deals", count: "deals" },
-  { to: "/market", label: "nav.market", count: null },
-  { to: "/partners", label: "nav.partners", count: null },
+// Top-level tabs. "Projects" covers Projects, Deals, Communications and Locations; those are tabs on the page itself.
+const NAV_TABS: { to: string; label: MessageKey }[] = [
+  { to: "/", label: "nav.desk" },
+  { to: "/listings", label: "nav.listingsGroup" },
+  { to: "/partners", label: "nav.partners" },
 ];
 
-function SampleSwitch() {
+function SampleSwitch({ row = false, className }: { row?: boolean; className?: string }) {
   const { t } = useI18n();
   const { on, set } = useSampleData();
   return (
@@ -37,10 +37,12 @@ function SampleSwitch() {
       className={cn(
         "flex h-9 shrink-0 items-center gap-2 rounded-full border pr-1.5 pl-2.5 text-xs font-medium transition-colors",
         on ? "border-brand-text/50 bg-brand-soft text-ink" : "border-line bg-surface-muted text-ink-2 hover:text-ink",
+        row && "w-full",
+        className,
       )}
     >
-      <FlaskConical size={14} className={cn(on && "text-brand-text")} />
-      <span className="hidden xl:inline">{t("sample.label")}</span>
+      <FlaskConical size={14} className={cn("shrink-0", on && "text-brand-text")} />
+      <span className={cn(row ? "flex-1 text-left" : "hidden xl:inline")}>{t("sample.label")}</span>
       <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-brand" : "bg-[var(--track)]")}>
         <motion.span
           layout
@@ -52,10 +54,10 @@ function SampleSwitch() {
   );
 }
 
-export function LanguageSwitch() {
+export function LanguageSwitch({ layoutId = "lang-pill", className }: { layoutId?: string; className?: string }) {
   const { lang, setLang, t } = useI18n();
   return (
-    <div role="radiogroup" aria-label={t("nav.language")} className="flex h-9 items-center rounded-full border border-line bg-surface-muted p-0.5">
+    <div role="radiogroup" aria-label={t("nav.language")} className={cn("flex h-9 items-center rounded-full border border-line bg-surface-muted p-0.5", className)}>
       {(["de", "en"] as Lang[]).map((l) => (
         <button
           key={l}
@@ -64,7 +66,7 @@ export function LanguageSwitch() {
           onClick={() => setLang(l)}
           className={cn("relative h-full rounded-full px-2.5 text-[11px] font-semibold uppercase transition-colors", lang === l ? "text-brand-ink" : "text-ink-2 hover:text-ink")}
         >
-          {lang === l && <motion.span layoutId="lang-pill" className="absolute inset-0 rounded-full bg-brand" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
+          {lang === l && <motion.span layoutId={layoutId} className="absolute inset-0 rounded-full bg-brand" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
           <span className="relative">{l}</span>
         </button>
       ))}
@@ -81,6 +83,7 @@ function initials(name: string): string {
 function AccountMenu() {
   const { t } = useI18n();
   const { user, logout } = useAuth();
+  const { effects } = useSoundPrefs();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   if (!user) return null;
@@ -108,6 +111,25 @@ function AccountMenu() {
           <p className="truncate text-sm font-medium">{user.name}</p>
           <p className="truncate text-xs text-ink-3">{user.email ?? user.user_id}</p>
         </div>
+        {/* phones: the header has no room for these, so they live here (hidden from sm up, where the header shows them) */}
+        <div className="grid gap-1.5 border-t border-line px-2 py-2 sm:hidden">
+          <div className="flex items-center justify-between gap-2 pl-1">
+            <span className="text-xs text-ink-3">{t("nav.language")}</span>
+            <LanguageSwitch layoutId="lang-pill-menu" />
+          </div>
+          <SampleSwitch row />
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={effects}
+            onClick={() => sound.setEffects(!effects)}
+            data-no-sound
+            className="flex h-9 items-center gap-2 rounded-full border border-line bg-surface-muted px-2.5 text-left text-xs font-medium text-ink-2 hover:text-ink"
+          >
+            {effects ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            {t(effects ? "nav.soundOff" : "nav.soundOn")}
+          </button>
+        </div>
         <div className="my-1 h-px bg-line" />
         <button
           type="button"
@@ -129,13 +151,24 @@ export function TopNav() {
   const { theme, toggle } = useTheme();
   const { t } = useI18n();
   const { effects } = useSoundPrefs();
-  const { data: counts } = useNavCounts();
+  // Bell: overdue partner tasks (same numbers as the Overview page, shares its cached query).
+  const overdue = usePartnerOverview().data?.kpis.overdue_tasks ?? 0;
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState("");
+  const navRef = useRef<HTMLElement>(null);
 
-  const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
+  const isActive = (to: string) =>
+    to === "/" ? pathname === "/" : to === "/listings" ? isProjectSection(pathname) : pathname.startsWith(to);
+
+  // When the tab strip scrolls (narrow screens), keep the active tab in view. Scrolls the strip only, never the page.
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>("[data-active]");
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollTo({ left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2, behavior: "smooth" });
+  }, [pathname]);
 
   const submitSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -144,21 +177,25 @@ export function TopNav() {
   };
 
   return (
-    <header className="card flex items-center gap-3 rounded-[1.4rem] px-3 py-2.5">
+    <header className="card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[1.4rem] px-3 py-2.5">
       <NavLink to="/" className="shrink-0 px-2 text-lg font-semibold tracking-tight" aria-label="FITYES">
         FITYES
       </NavLink>
 
-      <nav className="scrollbar-thin flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-line bg-surface-muted p-1">
-        {TABS.map((tab) => {
+      {/* below xl the tabs get their own full-width row (they no longer fit beside the controls) */}
+      <nav
+        ref={navRef}
+        className="no-scrollbar relative order-last flex w-full min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-line bg-surface-muted p-1 xl:order-none xl:w-auto"
+      >
+        {NAV_TABS.map((tab) => {
           const active = isActive(tab.to);
-          const count = tab.count ? counts?.[tab.count] : undefined;
           return (
             <NavLink
               key={tab.to}
               to={tab.to}
+              data-active={active || undefined}
               className={cn(
-                "relative flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors",
+                "relative flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors sm:flex-1 sm:px-3.5 xl:flex-none",
                 active ? "text-brand-ink" : "text-ink-2 hover:text-ink",
               )}
             >
@@ -166,11 +203,6 @@ export function TopNav() {
                 <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-brand shadow-sm" transition={{ type: "spring", bounce: 0.2, duration: 0.5 }} />
               )}
               <span className="relative">{t(tab.label)}</span>
-              {count !== undefined && (
-                <span className={cn("tabular relative rounded-full px-1.5 text-[10px] font-semibold", active ? "bg-brand-ink/20" : "bg-[var(--track)] text-ink-2")}>
-                  {count}
-                </span>
-              )}
             </NavLink>
           );
         })}
@@ -197,13 +229,9 @@ export function TopNav() {
           </motion.div>
         </form>
 
-        <button className="btn btn-primary hidden lg:inline-flex" onClick={() => navigate("/listings?new=1")}>
-          <Plus size={15} /> {t("nav.new")}
-        </button>
+        <SampleSwitch className="hidden sm:flex" />
 
-        <SampleSwitch />
-
-        <LanguageSwitch />
+        <LanguageSwitch className="hidden sm:flex" />
 
         <button
           className="icon-btn hidden sm:inline-grid"
@@ -222,11 +250,11 @@ export function TopNav() {
           </motion.span>
         </button>
 
-        <button className="icon-btn relative" aria-label={t("nav.attention")} onClick={() => navigate("/deals")}>
+        <button className="icon-btn relative" aria-label={t("nav.attention")} title={t("nav.attention")} onClick={() => navigate("/#attention")}>
           <Bell size={16} />
-          {!!counts?.attention && (
+          {overdue > 0 && (
             <span className="tabular absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-bad-soft px-1 text-[9px] font-bold text-bad-on">
-              {counts.attention > 9 ? "9+" : counts.attention}
+              {overdue > 9 ? "9+" : overdue}
             </span>
           )}
         </button>

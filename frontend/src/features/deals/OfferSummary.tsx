@@ -10,8 +10,8 @@ import { money, pct, rate } from "@/lib/format";
 
 function Row({ label, children, strong }: { label: string; children: ReactNode; strong?: boolean }) {
   return (
-    <div className="flex items-center justify-between py-2.5 text-sm">
-      <span className="text-ink-2">{label}</span>
+    <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
+      <span className="min-w-0 text-ink-2">{label}</span>
       <span className={cn("tabular", strong ? "font-semibold text-brand-text" : "font-medium text-ink")}>{children}</span>
     </div>
   );
@@ -38,7 +38,7 @@ export function OfferSummary({ deal, terms, live }: { deal: DealDetail; terms: O
   ].filter((p) => p.value > 0);
 
   return (
-    <aside className="card relative overflow-hidden p-5">
+    <aside className="card relative min-w-0 overflow-hidden p-4 sm:p-5">
       <div className="pointer-events-none absolute -top-16 -right-16 size-44 rounded-full bg-brand/10 blur-2xl" />
       <div className="flex items-center justify-between">
         <h3 className="text-[15px] font-medium">{t("summary.title")}</h3>

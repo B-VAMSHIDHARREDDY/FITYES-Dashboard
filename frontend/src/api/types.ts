@@ -265,3 +265,86 @@ export interface Activity {
   agent: AgentRef | null;
   created_at: string;
 }
+
+/* ---------- partner projects (Asana mirror, Deals board) ---------- */
+export interface AsanaBadge {
+  name: string;
+  value: string;
+  /** Asana colour name, e.g. "yellow-green" */
+  color: string | null;
+}
+
+export interface PartnerTaskCard {
+  project_gid: string;
+  gid: string;
+  name: string;
+  completed: boolean;
+  due_on: string | null;
+  assignee_name: string | null;
+  partner_name: string;
+  num_subtasks: number;
+  attachments: number;
+  badges: AsanaBadge[];
+}
+
+export interface BoardGroup {
+  key: string;
+  /** null = "no value" column */
+  label: string | null;
+  color: string | null;
+  total: number;
+  tasks: PartnerTaskCard[];
+}
+
+export type TaskStatusFilter = "open" | "done" | "all";
+
+export interface PartnerBoard {
+  total: number;
+  area: string | null;
+  /** "partner" | "section" | "field:<name>" */
+  group_by: string;
+  areas: { value: string; color: string | null; count: number }[];
+  group_options: { key: string; label: string | null }[];
+  groups: BoardGroup[];
+}
+
+export interface PartnerBoardQuery {
+  project?: string;
+  area?: string;
+  group_by?: string;
+  q?: string;
+  status?: TaskStatusFilter;
+}
+
+export interface PartnerProject {
+  gid: string;
+  name: string;
+  partner_name: string;
+  started_on: string | null;
+  owner_name: string | null;
+  permalink_url: string | null;
+  fields: Record<string, string>;
+  open_tasks: number;
+  total_tasks: number;
+}
+
+export interface PartnerTaskDetail extends PartnerTaskCard {
+  notes: string | null;
+  section_name: string | null;
+  completed_at: string | null;
+  modified_at: string | null;
+  permalink_url: string | null;
+  fields: (AsanaBadge & { gid: string; type: string | null })[];
+  attachment_list: { name: string | null; url: string | null }[];
+  project: Omit<PartnerProject, "started_on" | "open_tasks" | "total_tasks">;
+}
+
+export interface AsanaSyncStatus {
+  configured: boolean;
+  sample: boolean;
+  running: boolean;
+  last_synced_at: string | null;
+  last_error: string | null;
+  projects: number;
+  tasks: number;
+}

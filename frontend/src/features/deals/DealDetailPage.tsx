@@ -43,7 +43,7 @@ export default function DealDetailPage() {
         <Skeleton className="h-11" />
         <Skeleton className="h-16 w-1/2" />
         <Skeleton className="h-40" />
-        <div className="grid gap-4 lg:grid-cols-[1fr_380px]"><Skeleton className="h-80" /><Skeleton className="h-80" /></div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]"><Skeleton className="h-80" /><Skeleton className="h-80" /></div>
       </div>
     );
   }
@@ -66,27 +66,27 @@ export default function DealDetailPage() {
         onTab={(t) => setParams({ tab: t }, { replace: true })}
       />
 
-      <div className="mt-6 flex items-start gap-3">
+      <div className="mt-5 flex items-start gap-2 sm:mt-6 sm:gap-3">
         <button className="icon-btn mt-1 shrink-0" aria-label={t("common.back")} onClick={() => navigate("/deals")}>
           <ChevronLeft size={16} />
         </button>
         <div className="min-w-0 flex-1">
-          <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="truncate text-2xl font-medium tracking-tight sm:text-[2rem]">
+          <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="line-clamp-2 text-xl leading-tight font-medium tracking-tight break-words sm:truncate sm:text-[2rem] sm:leading-normal">
             {deal.property.title}
           </motion.h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
             <span className="inline-flex items-center gap-1.5 font-medium text-ink-2">
-              <span className="size-2 rounded-[3px] bg-brand" />
+              <span className="size-2 shrink-0 rounded-[3px] bg-brand" />
               {deal.property.address} · {deal.property.neighborhood}, {deal.property.city}
             </span>
             <span>{t("deal.id", { code: deal.code })}</span>
             <Pill tone={stageTone} dot>{stageLabel(t, deal.stage)}</Pill>
           </div>
         </div>
-        <button className={cn("icon-btn", starred && "text-brand-text")} aria-label={t("deal.star")} aria-pressed={starred} onClick={() => setStarred((s) => !s)}>
+        <button className={cn("icon-btn shrink-0", starred && "text-brand-text")} aria-label={t("deal.star")} aria-pressed={starred} onClick={() => setStarred((s) => !s)}>
           <Star size={16} fill={starred ? "currentColor" : "none"} />
         </button>
-        <button className="icon-btn" aria-label={t("deal.more")}>
+        <button className="icon-btn shrink-0" aria-label={t("deal.more")}>
           <MoreHorizontal size={16} />
         </button>
       </div>
@@ -100,13 +100,13 @@ export default function DealDetailPage() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.22 }}
-          className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]"
+          className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]"
         >
           {tab === "overview" && <Particulars deal={deal} />}
           {tab === "offer" && <OfferBuilder deal={deal} draft={draft} onChange={setDraft} />}
           {tab === "checklist" && <Checklist deal={deal} />}
           {tab === "activity" && (
-            <section className="card p-5">
+            <section className="card min-w-0 p-4 sm:p-5">
               <h3 className="mb-3 text-[15px] font-medium">{t("deal.activityTitle")}</h3>
               <ActivityFeed dealId={deal.id} limit={30} />
             </section>

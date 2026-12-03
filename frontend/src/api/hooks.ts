@@ -4,6 +4,7 @@ import { api } from "./client";
 import type {
   Activity,
   AgentStats,
+  AsanaSyncStatus,
   DashboardSummary,
   DealDetail,
   DealListItem,
@@ -13,6 +14,10 @@ import type {
   OfferInput,
   Page,
   Partner,
+  PartnerBoard,
+  PartnerBoardQuery,
+  PartnerProject,
+  PartnerTaskDetail,
   PartnerUpdate,
   PipelineStage,
   Property,
@@ -36,6 +41,10 @@ export const qk = {
   deals: (stage: DealStage | null, q: string, pageSize: number) => ["deals", stage, q, pageSize] as const,
   deal: (id: number) => ["deal", id] as const,
   partners: ["partners"] as const,
+  partnerBoard: (q: PartnerBoardQuery) => ["partner-board", "board", q] as const,
+  partnerProjects: ["partner-board", "projects"] as const,
+  partnerTask: (projectGid: string, gid: string) => ["partner-board", "task", projectGid, gid] as const,
+  asanaSync: ["partner-board", "sync"] as const,
 };
 
 /* ---------- queries ---------- */
@@ -121,6 +130,49 @@ export const usePartners = () =>
     queryKey: qk.partners,
     queryFn: ({ signal }) => api.get<Page<Partner>>("/clients", { page_size: 500 }, signal),
   });
+
+/* Partner projects mirrored from Asana (Deals board) */
+export const usePartnerBoard = (query: PartnerBoardQuery) =>
+  useQuery({
+    queryKey: qk.partnerBoard(query),
+    queryFn: ({ signal }) => api.get<PartnerBoard>("/partner-board", { ...query }, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const usePartnerProjects = () =>
+  useQuery({
+    queryKey: qk.partnerProjects,
+    queryFn: ({ signal }) => api.get<PartnerProject[]>("/partner-board/projects", undefined, signal),
+    staleTime: 60_000,
+  });
+
+export const usePartnerTask = (projectGid: string, gid: string) =>
+  useQuery({
+    queryKey: qk.partnerTask(projectGid, gid),
+    queryFn: ({ signal }) => api.get<PartnerTaskDetail>(`/partner-board/tasks/${projectGid}/${gid}`, undefined, signal),
+  });
+
+/** Sync status; polls every 2 s while a sync runs and refreshes the board when it finishes. */
+export const useAsanaSync = () => {
+  const qc = useQueryClient();
+  const status = useQuery({
+    queryKey: qk.asanaSync,
+    queryFn: async ({ signal }) => {
+      const prev = qc.getQueryData<AsanaSyncStatus>(qk.asanaSync);
+      const next = await api.get<AsanaSyncStatus>("/partner-board/sync", undefined, signal);
+      if (prev?.running && !next.running) {
+        void qc.invalidateQueries({ queryKey: ["partner-board"], predicate: (q) => q.queryKey[1] !== "sync" });
+      }
+      return next;
+    },
+    refetchInterval: (q) => (q.state.data?.running ? 2_000 : false),
+  });
+  const start = useMutation({
+    mutationFn: () => api.post<AsanaSyncStatus>("/partner-board/sync"),
+    onSuccess: (s) => qc.setQueryData(qk.asanaSync, { ...s, running: true }),
+  });
+  return { status, start };
+};
 
 /* ---------- mutations ---------- */
 

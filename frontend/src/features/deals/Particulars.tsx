@@ -38,7 +38,7 @@ export function Particulars({ deal }: { deal: DealDetail }) {
   ];
 
   return (
-    <section className="card p-5">
+    <section className="card min-w-0 p-4 sm:p-5">
       <CardHeader
         title={t("particulars.title")}
         subtitle={t("particulars.subtitle")}
@@ -48,7 +48,7 @@ export function Particulars({ deal }: { deal: DealDetail }) {
           </span>
         }
       />
-      <dl className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+      <dl className="mt-5 grid grid-cols-1 gap-x-6 gap-y-4 min-[480px]:grid-cols-2 xl:grid-cols-3">
         {fields.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="label">{label}</dt>

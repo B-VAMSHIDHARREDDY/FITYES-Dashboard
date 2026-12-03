@@ -30,7 +30,7 @@ export function Checklist({ deal }: { deal: DealDetail }) {
   };
 
   return (
-    <section className="card p-5">
+    <section className="card min-w-0 p-4 sm:p-5">
       <CardHeader title={t("checklist.title")} subtitle={t("checklist.subtitle")} />
 
       <div className="mt-4 grid gap-4">
@@ -39,10 +39,10 @@ export function Checklist({ deal }: { deal: DealDetail }) {
           const current = stage === deal.stage;
           const done = items.filter((i) => i.done).length;
           return (
-            <div key={stage} className={cn("rounded-2xl border p-3", current ? "border-brand-text/40 bg-brand-soft/40" : "border-line")}>
+            <div key={stage} className={cn("rounded-2xl border p-2.5 sm:p-3", current ? "border-brand-text/40 bg-brand-soft/40" : "border-line")}>
               <div className="mb-1 flex items-center justify-between px-1">
-                <p className={cn("text-sm font-medium", current ? "text-brand-text" : "text-ink-2")}>{stageLabel(t, stage)}</p>
-                <span className="tabular text-xs text-ink-3">{t("checklist.resolved", { done, total: items.length })}</span>
+                <p className={cn("min-w-0 truncate text-sm font-medium", current ? "text-brand-text" : "text-ink-2")}>{stageLabel(t, stage)}</p>
+                <span className="tabular shrink-0 text-xs text-ink-3">{t("checklist.resolved", { done, total: items.length })}</span>
               </div>
               <ul>
                 {items.map((item) => (
@@ -61,10 +61,10 @@ export function Checklist({ deal }: { deal: DealDetail }) {
                           )}
                         </AnimatePresence>
                       </span>
-                      <span className={cn("flex-1 text-sm transition-colors", item.done ? "text-ink-3 line-through" : "text-ink")}>{checklistTitle(t, item)}</span>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-ink-3">
+                      <span className={cn("min-w-0 flex-1 text-sm transition-colors", item.done ? "text-ink-3 line-through" : "text-ink")}>{checklistTitle(t, item)}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-ink-3" title={t(item.kind === "question" ? "checklist.kind.question" : "checklist.kind.check")}>
                         {item.kind === "question" ? <CircleHelp size={12} /> : <ListChecks size={12} />}
-                        {t(item.kind === "question" ? "checklist.kind.question" : "checklist.kind.check")}
+                        <span className="hidden sm:inline">{t(item.kind === "question" ? "checklist.kind.question" : "checklist.kind.check")}</span>
                       </span>
                     </button>
                   </li>
@@ -88,7 +88,7 @@ export function Checklist({ deal }: { deal: DealDetail }) {
           <AnimatePresence>
             {lostOpen && (
               <motion.form onSubmit={submitLost} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="flex w-full gap-2 overflow-hidden">
-                <input autoFocus className="field flex-1" placeholder={t("checklist.lostReason")} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <input autoFocus className="field min-w-0 flex-1" placeholder={t("checklist.lostReason")} value={reason} onChange={(e) => setReason(e.target.value)} />
                 <button className="btn bg-bad-soft text-bad-on" disabled={reason.trim().length < 3 || lost.isPending}>{t("common.confirm")}</button>
               </motion.form>
             )}

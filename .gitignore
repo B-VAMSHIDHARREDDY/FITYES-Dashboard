@@ -26,3 +26,5 @@ frontend/.env.example
 
 # local database backups (contain real partner data) — never publish
 backend/backups/
+# Asana partner-project mirror written by the sync (real partner names/contacts) — never publish
+backend/data/

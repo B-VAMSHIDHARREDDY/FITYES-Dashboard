@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import { Check, X } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
+import { Fragment } from "react";
 
 import type { DealDetail, DealStage } from "@/api/types";
 import { stageLabel } from "@/i18n/domain";
@@ -17,6 +18,32 @@ const xAt = (i: number) => X0 + (i * (X1 - X0)) / (PIPELINE.length - 1);
 const TRACK_Y = 34;
 
 type NodeState = "done" | "current" | "future" | "lost";
+
+function Dot({ state }: { state: NodeState }) {
+  if (state === "done")
+    return (
+      <span className="grid size-6 place-items-center rounded-full bg-brand text-brand-ink shadow-[0_0_0_4px_var(--brand-soft)]">
+        <Check size={13} strokeWidth={3} />
+      </span>
+    );
+  if (state === "current")
+    return (
+      <span className="relative grid size-6 place-items-center rounded-full border-2 border-brand-text bg-surface-solid shadow-[0_0_0_5px_var(--brand-soft)]">
+        <motion.span className="size-2.5 rounded-full bg-brand" animate={{ scale: [1, 0.7, 1] }} transition={{ duration: 1.8, repeat: Infinity }} />
+      </span>
+    );
+  if (state === "lost")
+    return (
+      <span className="grid size-6 place-items-center rounded-full bg-bad-soft text-bad-on">
+        <X size={13} strokeWidth={3} />
+      </span>
+    );
+  return (
+    <span className="grid size-5 place-items-center rounded-full border-2 border-[var(--track)] bg-surface-solid">
+      <span className="size-1.5 rounded-full bg-[var(--track)]" />
+    </span>
+  );
+}
 
 export function PipelineStepper({ deal }: { deal: DealDetail }) {
   const { t, tn } = useI18n();
@@ -62,13 +89,54 @@ export function PipelineStepper({ deal }: { deal: DealDetail }) {
   const nextLabel = next ? stageLabel(t, next) : stageLabel(t, "closed");
   const CurrentIcon = STAGE_ICON[PIPELINE[Math.max(currentIdx, 0)]];
 
+  const here = nodes[Math.max(currentIdx, 0)];
+  const upcoming = !lost && !closed ? nodes[currentIdx + 1] : undefined;
+  const stageTone = (s: NodeState) =>
+    s === "current" ? "font-semibold text-brand-text" : s === "lost" ? "font-semibold text-bad" : s === "done" ? "text-ink" : "text-ink-3";
+
   const parts = [checks && tn("stepper.checks", checks), questions && tn("stepper.questions", questions)].filter(Boolean) as string[];
   const items = parts.length === 2 ? t("stepper.and", { a: parts[0], b: parts[1] }) : parts[0];
 
   return (
     <section className="card mt-4 overflow-hidden">
-      <div className="scrollbar-thin overflow-x-auto px-2">
-        <div className="relative h-[124px] min-w-[720px]">
+      {/* phones / small tablets: a compact track (six dots) with the current and next stage spelled out below */}
+      <div className="px-4 pt-4 pb-3.5 md:hidden">
+        <div className="flex items-center px-1" aria-hidden>
+          {nodes.map((n, i) => (
+            <Fragment key={n.stage}>
+              {i > 0 && (
+                <span className={cn("mx-1 h-0.5 flex-1 rounded-full", i <= solidTo ? (lost ? "bg-bad" : "bg-[var(--chart-line)]") : "bg-[var(--track)]")} />
+              )}
+              <span className="grid size-6 shrink-0 place-items-center">
+                <Dot state={n.state} />
+              </span>
+            </Fragment>
+          ))}
+        </div>
+        <div className="mt-3.5 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className={cn("truncate text-sm", stageTone(here.state))}>
+              {stageLabel(t, here.stage)}{" "}
+              <span className="tabular text-xs font-normal text-ink-3">
+                · {Math.max(currentIdx, 0) + 1}/{PIPELINE.length}
+              </span>
+            </p>
+            <p className="truncate text-[11px] text-ink-3">{here.sub}</p>
+          </div>
+          {upcoming && (
+            <div className="min-w-0 text-right">
+              <p className="inline-flex max-w-full items-center gap-1 text-xs text-ink-2">
+                <ArrowRight size={12} className="shrink-0" />
+                <span className="truncate">{stageLabel(t, upcoming.stage)}</span>
+              </p>
+              <p className="truncate text-[11px] text-ink-3">{upcoming.sub}</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="scrollbar-thin hidden overflow-x-auto px-2 md:block">
+        <div className="relative h-[124px] min-w-[680px]">
           <svg className="absolute inset-0 size-full" viewBox="0 0 100 124" preserveAspectRatio="none" aria-hidden>
             {dashed.length > 1 && (
               <path d={toPath(dashed)} fill="none" stroke="var(--ink-3)" strokeOpacity={0.5} strokeWidth={2} strokeDasharray="1 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
@@ -106,30 +174,11 @@ export function PipelineStepper({ deal }: { deal: DealDetail }) {
                 )}
 
                 <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay, type: "spring", stiffness: 300, damping: 18 }}>
-                  {n.state === "done" && (
-                    <span className="grid size-6 place-items-center rounded-full bg-brand text-brand-ink shadow-[0_0_0_4px_var(--brand-soft)]">
-                      <Check size={13} strokeWidth={3} />
-                    </span>
-                  )}
-                  {n.state === "current" && (
-                    <span className="relative grid size-6 place-items-center rounded-full border-2 border-brand-text bg-surface-solid shadow-[0_0_0_5px_var(--brand-soft)]">
-                      <motion.span className="size-2.5 rounded-full bg-brand" animate={{ scale: [1, 0.7, 1] }} transition={{ duration: 1.8, repeat: Infinity }} />
-                    </span>
-                  )}
-                  {n.state === "lost" && (
-                    <span className="grid size-6 place-items-center rounded-full bg-bad-soft text-bad-on">
-                      <X size={13} strokeWidth={3} />
-                    </span>
-                  )}
-                  {n.state === "future" && (
-                    <span className="grid size-5 place-items-center rounded-full border-2 border-[var(--track)] bg-surface-solid">
-                      <span className="size-1.5 rounded-full bg-[var(--track)]" />
-                    </span>
-                  )}
+                  <Dot state={n.state} />
                 </motion.div>
 
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: delay + 0.1 }} className="mt-2 text-center whitespace-nowrap">
-                  <p className={cn("text-xs", n.state === "current" ? "font-semibold text-brand-text" : n.state === "lost" ? "font-semibold text-bad" : n.state === "done" ? "text-ink" : "text-ink-3")}>
+                  <p className={cn("text-xs", stageTone(n.state))}>
                     {stageLabel(t, n.stage)}
                   </p>
                   <p className="text-[10.5px] text-ink-3">{n.sub}</p>
@@ -140,7 +189,7 @@ export function PipelineStepper({ deal }: { deal: DealDetail }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-1.5 border-t border-line bg-surface-muted/50 px-5 py-3 text-xs text-ink-2">
+      <div className="flex flex-wrap items-center gap-x-1.5 border-t border-line bg-surface-muted/50 px-4 py-3 text-xs text-ink-2 sm:px-5">
         <span className={cn("size-1.5 rounded-full", lost ? "bg-bad-soft" : "bg-brand")} />
         {lost ? (
           <span>{t("stepper.lost", { reason: deal.lost_reason ?? "—" })}</span>

@@ -40,7 +40,7 @@ export function OfferBuilder({ deal, draft, onChange }: { deal: DealDetail; draf
   const terms = TERMS.includes(draft.loan_term_years) ? TERMS : [...TERMS, draft.loan_term_years].sort((a, b) => a - b);
 
   return (
-    <section className="card p-5">
+    <section className="card min-w-0 p-4 sm:p-5">
       <CardHeader
         title={t("offer.title")}
         subtitle={t("offer.subtitle", { financing: tKey(t, "financing", deal.financing), hood: deal.property.neighborhood })}
@@ -48,7 +48,7 @@ export function OfferBuilder({ deal, draft, onChange }: { deal: DealDetail; draf
       />
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <AnimatedNumber value={draft.offer_price} format={money} className="text-[2.6rem] leading-none font-semibold tracking-tight" duration={0.35} />
+        <AnimatedNumber value={draft.offer_price} format={money} className="text-[2.1rem] leading-none font-semibold tracking-tight sm:text-[2.6rem]" duration={0.35} />
         <AnimatePresence mode="wait">
           <motion.span
             key={dirty ? "changed" : "same"}
@@ -71,7 +71,7 @@ export function OfferBuilder({ deal, draft, onChange }: { deal: DealDetail; draf
           onChange={(x) => set("interest_rate", Math.round(x * 100) / 100)} display={rate(draft.interest_rate)} minLabel={rate(1)} maxLabel={rate(7)} />
         <Slider label={t("offer.commission")} value={draft.commission_rate * 100} min={1} max={7.14} step={0.01} disabled={!editable}
           onChange={(x) => set("commission_rate", Math.round(x * 100) / 10000)} display={rate(draft.commission_rate * 100)} minLabel={rate(1)} maxLabel={rate(7.14)} />
-        <div className="flex items-center justify-between py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 py-3">
           <span className="text-sm text-ink-2">{t("offer.term")}</span>
           <Segmented layoutId="term" size="sm" value={draft.loan_term_years} onChange={(y) => editable && set("loan_term_years", y)}
             options={terms.map((y) => ({ value: y, label: t("unit.years", { n: y }) }))} />

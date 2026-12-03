@@ -38,6 +38,23 @@ class Settings(BaseSettings):
     initial_admin_name: str = "Administrator"
     initial_admin_password: str = ""
 
+    # Asana (partner projects on the Deals page). The token is a Personal Access Token; it acts as the
+    # Asana user who created it, so keep it in backend/.env only. Empty token = sync disabled.
+    asana_token: str = ""
+    asana_portfolio_gid: str = "1212655076806480"  # "Alle Partner"
+    # Where the synced portfolio is saved (JSON only, never the database). Relative = to backend/.
+    asana_data_file: str = "data/asana_partners.json"
+    # Full re-pull interval while the API runs; 0 = off. Off by default: after the first pull
+    # (scripts/sync_asana.py), Asana webhooks keep the data current.
+    asana_sync_minutes: int = 0
+    # Webhooks (app/services/asana_webhooks.py). Public HTTPS address at which Asana reaches this API,
+    # without /api/v1, e.g. https://dashboard.example.com. Empty = no webhooks.
+    asana_webhook_url: str = ""
+    # Random string that is part of the webhook address, so nobody but Asana (through our registration)
+    # can register a webhook secret. Same value wherever the API and scripts/sync_asana.py run.
+    # Generate: python -c "import secrets; print(secrets.token_urlsafe(24))"
+    asana_webhook_key: str = ""
+
     @property
     def sqlalchemy_url(self) -> str:
         """Normalise provider URLs (`postgres://`) to the psycopg3 driver."""

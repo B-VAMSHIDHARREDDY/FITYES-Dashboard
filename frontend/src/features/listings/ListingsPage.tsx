@@ -1,190 +1,235 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpDown, Bath, BedDouble, ChevronLeft, ChevronRight, Plus, Ruler, Search } from "lucide-react";
-import { useDeferredValue, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { ArrowUpDown, Building2, FolderKanban, Search, X } from "lucide-react";
+import { type ReactNode, useCallback, useDeferredValue, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
-import { useCities, useProperties } from "@/api/hooks";
-import type { ListingStatus, Property, PropertyQuery, PropertyType } from "@/api/types";
+import { useProjectSectionLinks } from "@/components/layout/projectSections";
 import { SubBar } from "@/components/layout/SubBar";
-import { EmptyState, ErrorState, Pill, Segmented, Select, Skeleton } from "@/components/ui";
-import { tKey, useI18n } from "@/i18n/I18nProvider";
-import { area, decimal, moneyCompact, number } from "@/lib/format";
-import { LISTING_TONE } from "@/lib/stages";
+import { EmptyState, ErrorState, Pagination, PAGE_SIZES, Segmented, Select, type SelectOption, Skeleton } from "@/components/ui";
+import { AsanaDot, useAsanaText } from "@/features/deals/partners/asana";
+import { NO_PHASE, PROJECT_SORTS, type ProjectPhaseCount, type ProjectSort, usePartnerProjects } from "@/features/projects/api";
+import { ProjectCard } from "@/features/projects/ProjectCard";
+import type { MessageKey } from "@/i18n/en";
+import { useI18n } from "@/i18n/I18nProvider";
+import { cn } from "@/lib/cn";
+import { number } from "@/lib/format";
 
-import { Cover } from "./Cover";
-import { NewListingDialog } from "./NewListingDialog";
-import { PropertyDrawer } from "./PropertyDrawer";
+import { PropertyList } from "./PropertyList";
 
-const TYPES: PropertyType[] = ["condo", "single_family", "townhouse", "multi_family", "land"];
+type View = "projects" | "properties";
 
-function ListingCard({ p, i, onOpen }: { p: Property; i: number; onOpen: () => void }) {
+const SORT_LABEL: Record<ProjectSort, MessageKey> = {
+  recent: "proj.sort.recent",
+  name: "proj.sort.name",
+  start: "proj.sort.start",
+  overdue: "proj.sort.overdue",
+};
+
+type Patch = (next: Record<string, string | null>) => void;
+
+/* ---------- phase chips (journey order, Asana colours) ---------- */
+function PhaseChips({ phases, value, onChange }: { phases: ProjectPhaseCount[]; value: string; onChange: (v: string) => void }) {
   const { t } = useI18n();
-  return (
-    <motion.button
-      layout
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(i, 12) * 0.03, duration: 0.35 }}
-      onClick={onOpen}
-      className="card group p-2.5 text-left transition-transform hover:-translate-y-1"
+  const tx = useAsanaText();
+  const total = phases.reduce((s, x) => s + x.count, 0);
+  const chip = (key: string, active: boolean, label: ReactNode, count: number, color: string | null, dot: boolean) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={active}
+      onClick={() => onChange(active ? "" : key)}
+      className={cn(
+        "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors",
+        active ? "border-transparent bg-brand text-brand-ink" : "border-line bg-surface-solid text-ink-2 hover:border-ink-3 hover:text-ink",
+        !active && count === 0 && "opacity-50",
+      )}
     >
-      <div className="relative">
-        <Cover p={p} className="h-44" />
-        <Pill tone={LISTING_TONE[p.status]} dot className="absolute top-2 left-2 bg-surface-solid/90 backdrop-blur">{tKey(t, "listing", p.status)}</Pill>
-      </div>
-      <div className="px-1.5 pt-3 pb-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="tabular text-lg font-semibold">{moneyCompact(p.sold_price ?? p.list_price)}</p>
-          <span className="text-[11px] text-ink-3">{t("listings.dom", { n: p.days_on_market })}</span>
-        </div>
-        <p className="mt-0.5 truncate text-sm font-medium" title={p.title}>{p.title}</p>
-        <p className="truncate text-xs text-ink-3">{p.address} · {p.neighborhood}, {p.city}</p>
-        <div className="mt-3 flex items-center gap-3 border-t border-line pt-2.5 text-xs text-ink-2">
-          {p.property_type !== "land" && (
-            <>
-              <span className="inline-flex items-center gap-1"><BedDouble size={13} /> {p.bedrooms}</span>
-              <span className="inline-flex items-center gap-1"><Bath size={13} /> {decimal(p.bathrooms, 0)}</span>
-            </>
-          )}
-          <span className="inline-flex items-center gap-1"><Ruler size={13} /> {area(p.area_sqm)}</span>
-          <span className="ml-auto truncate text-ink-3">{tKey(t, "ptype", p.property_type)}</span>
-        </div>
-      </div>
-    </motion.button>
+      {dot && <AsanaDot color={color} />}
+      <span className="truncate">{label}</span>
+      <span className={cn("tabular", active ? "opacity-80" : "text-ink-3")}>{number(count)}</span>
+    </button>
+  );
+  return (
+    <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t("proj.phase")}>
+      {chip("", value === "", t("proj.allPhases"), total, null, false)}
+      {phases.map((p) => chip(p.value, value === p.value, p.value === NO_PHASE ? t("proj.noPhase") : tx(p.value), p.count, p.color, true))}
+    </div>
   );
 }
 
-export default function ListingsPage() {
+/* ---------- projects view: every partner project as a card, paged on the server ---------- */
+function ProjectsView({ params, patch }: { params: URLSearchParams; patch: Patch }) {
   const { t } = useI18n();
-  const [params, setParams] = useSearchParams();
-  const [q, setQ] = useState(params.get("q") ?? "");
-  const [status, setStatus] = useState<ListingStatus | "all">("active");
-  const [type, setType] = useState<PropertyType | "">("");
-  const [city, setCity] = useState("");
-  const [band, setBand] = useState("any");
-  const [sort, setSort] = useState<NonNullable<PropertyQuery["sort"]>>("newest");
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Property | null>(null);
-  const deferredQ = useDeferredValue(q.trim());
-  const newOpen = params.get("new") === "1";
+  const q = params.get("q") ?? "";
+  const query = useDeferredValue(q.trim());
+  const phase = params.get("phase") ?? "";
+  const rawSort = params.get("sort") as ProjectSort | null;
+  const sort: ProjectSort = rawSort && PROJECT_SORTS.includes(rawSort) ? rawSort : "recent";
+  const rawSize = Number(params.get("size"));
+  const size = (PAGE_SIZES as readonly number[]).includes(rawSize) ? rawSize : PAGE_SIZES[0];
+  const page = Math.max(1, Math.floor(Number(params.get("page")) || 1));
 
-  const priceBands = [
-    { value: "any", label: t("listings.anyPrice") },
-    { value: "0-500000", label: t("listings.under", { v: moneyCompact(500_000) }) },
-    { value: "500000-1000000", label: t("listings.between", { a: moneyCompact(500_000), b: moneyCompact(1_000_000) }) },
-    { value: "1000000-", label: t("listings.over", { v: moneyCompact(1_000_000) }) },
-  ];
+  const res = usePartnerProjects({ q: query || undefined, phase: phase || undefined, sort, page, page_size: size });
+  const data = res.data;
 
-  // Keep the search box in sync with the global header search.
-  useEffect(() => setQ(params.get("q") ?? ""), [params]);
-  useEffect(() => setPage(1), [deferredQ, status, type, city, band, sort]);
+  // a shared link (or a narrower filter) can point past the last page: go to the last one
+  useEffect(() => {
+    if (data && !res.isPlaceholderData && data.items.length === 0 && data.total > 0 && page > 1) {
+      const last = Math.ceil(data.total / size);
+      patch({ page: last > 1 ? String(last) : null });
+    }
+  }, [data, res.isPlaceholderData, page, size, patch]);
 
-  const [minP, maxP] = band === "any" ? [undefined, undefined] : band.split("-").map((v) => (v ? Number(v) : undefined));
-  const query: PropertyQuery = {
-    q: deferredQ || undefined,
-    status: status === "all" ? undefined : status,
-    property_type: type || undefined,
-    city: city || undefined,
-    min_price: minP,
-    max_price: maxP,
-    sort,
-    page,
-    page_size: 12,
-  };
-  const { data, isLoading, isError, error, refetch, isFetching } = useProperties(query);
-  const { data: cities } = useCities();
-  const pages = data ? Math.max(Math.ceil(data.total / data.page_size), 1) : 1;
-
-  const closeNew = () => {
-    const next = new URLSearchParams(params);
-    next.delete("new");
-    setParams(next, { replace: true });
-  };
+  const sortOptions: SelectOption<ProjectSort>[] = PROJECT_SORTS.map((s) => ({ value: s, label: t(SORT_LABEL[s]) }));
+  const filtered = !!(query || phase);
+  const nothingSynced = data && data.total === 0 && !filtered;
 
   return (
     <>
-      <SubBar crumbs={[{ label: t("crumb.workspace"), to: "/" }, { label: t("nav.listings") }]} />
-
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-medium tracking-tight sm:text-[2rem]">{t("listings.title")}</h1>
-          <p className="mt-1 text-sm text-ink-3">
-            {data ? t("listings.match", { n: number(data.total) }) : t("listings.loading")}
-            {isFetching && !isLoading && <span className="ml-2 text-brand-text">{t("listings.updating")}</span>}
+      {!nothingSynced && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <p className="text-xs text-ink-3">
+            {data ? (data.total === 1 ? t("proj.countOne") : t("proj.count", { n: number(data.total) })) : " "}
           </p>
+          <Select
+            value={sort}
+            onChange={(v) => patch({ sort: v === "recent" ? null : v, page: null })}
+            options={sortOptions}
+            ariaLabel={t("prop.sortBy")}
+            active={sort !== "recent"}
+            icon={<ArrowUpDown size={14} />}
+            align="end"
+            className="ml-auto w-full sm:w-56"
+          />
         </div>
-        <button className="btn btn-primary" onClick={() => setParams({ new: "1" })}><Plus size={15} /> {t("listings.new")}</button>
-      </div>
+      )}
 
-      <div className="card mt-4 flex flex-wrap items-center gap-2 p-2.5">
-        <label className="relative min-w-52 flex-1">
-          <Search size={14} className="absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-          <input className="field w-full pl-9" placeholder={t("listings.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        <Segmented layoutId="listing-status" value={status} onChange={setStatus}
+      {data && !nothingSynced && data.phases.length > 0 && (
+        <PhaseChips phases={data.phases} value={phase} onChange={(v) => patch({ phase: v || null, page: null })} />
+      )}
+
+      {res.error ? (
+        <div className="card mt-4"><ErrorState error={res.error} onRetry={() => void res.refetch()} /></div>
+      ) : !data ? (
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[178px] rounded-2xl" />)}
+        </div>
+      ) : nothingSynced ? (
+        <div className="card mt-4">
+          <EmptyState
+            title={t("proj.emptyTitle")}
+            body={t("proj.emptyBody")}
+            action={<Link to="/deals" className="btn btn-ghost mt-2">{t("prop.openDeals")}</Link>}
+          />
+        </div>
+      ) : data.total === 0 ? (
+        <div className="card mt-4">
+          <EmptyState
+            title={t("proj.noMatch")}
+            body={query ? `„${query}“` : undefined}
+            action={
+              <button type="button" className="btn btn-ghost mt-2" onClick={() => patch({ phase: null, q: null, page: null })}>
+                {t("prop.resetFilters")}
+              </button>
+            }
+          />
+        </div>
+      ) : (
+        <>
+          <div className={cn("mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3", res.isPlaceholderData && "opacity-60 transition-opacity")}>
+            {data.items.map((p, i) => <ProjectCard key={p.gid} project={p} i={i} />)}
+          </div>
+          <Pagination
+            className="card mt-3"
+            page={page}
+            size={size}
+            total={data.total}
+            onPage={(p) => {
+              patch({ page: p > 1 ? String(p) : null });
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onSize={(s) => patch({ size: s === PAGE_SIZES[0] ? null : String(s), page: null })}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+/* ---------- page ---------- */
+export default function ListingsPage() {
+  const { t } = useI18n();
+  const sections = useProjectSectionLinks();
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get("view") === "properties" ? "properties" : "projects";
+  // `q` is also what the global search in the top bar links to (/listings?q=…)
+  const q = params.get("q") ?? "";
+
+  /** Filters live in the URL, so a filtered list or an open property can be bookmarked and shared. */
+  const patch = useCallback<Patch>(
+    (next) =>
+      setParams((prev) => {
+        const p = new URLSearchParams(prev);
+        for (const [k, v] of Object.entries(next)) {
+          if (v) p.set(k, v);
+          else p.delete(k);
+        }
+        return p;
+      }, { replace: true }),
+    [setParams],
+  );
+
+  /** Switching the view keeps only the search: each view has its own filters. */
+  const switchView = (v: View) =>
+    setParams(() => {
+      const p = new URLSearchParams();
+      if (v === "properties") p.set("view", v);
+      if (q) p.set("q", q);
+      return p;
+    });
+
+  const searchLabel = t(view === "projects" ? "prop.searchProjects" : "prop.search");
+
+  return (
+    <>
+      <SubBar
+        crumbs={[{ label: t("crumb.workspace"), to: "/" }, { label: t("nav.listings") }]}
+        links={sections}
+        right={
+          <label className="relative flex-1 sm:flex-none">
+            <Search size={14} className="absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3" />
+            <input
+              className="field h-8 w-full pr-7 pl-8 sm:w-64"
+              placeholder={searchLabel}
+              aria-label={searchLabel}
+              value={q}
+              onChange={(e) => patch({ q: e.target.value, page: null })}
+            />
+            {q && (
+              <button type="button" onClick={() => patch({ q: null, page: null })} aria-label={t("prop.clearSearch")} className="absolute top-1/2 right-2 -translate-y-1/2 text-ink-3 hover:text-ink">
+                <X size={13} />
+              </button>
+            )}
+          </label>
+        }
+      />
+
+      <div className="mt-6 flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-medium tracking-tight sm:text-[2rem]">{t("prop.title")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-ink-3">{t("prop.subtitle")}</p>
+        </div>
+        <Segmented
+          layoutId="prop-view"
+          value={view}
+          onChange={switchView}
           options={[
-            { value: "all", label: t("listings.all") },
-            { value: "active", label: t("listing.active") },
-            { value: "pending", label: t("listing.pending") },
-            { value: "sold", label: t("listing.sold") },
-          ]} />
-        <Select<PropertyType | "">
-          value={type}
-          onChange={setType}
-          ariaLabel={t("listings.type")}
-          active={type !== ""}
-          options={[{ value: "", label: t("listings.allTypes") }, ...TYPES.map((ty) => ({ value: ty, label: tKey(t, "ptype", ty) }))]}
-        />
-        <Select<string>
-          value={city}
-          onChange={setCity}
-          ariaLabel={t("listings.city")}
-          active={city !== ""}
-          options={[{ value: "", label: t("listings.allCities") }, ...(cities ?? []).map((c) => ({ value: c, label: c }))]}
-        />
-        <Select<string>
-          value={band}
-          onChange={setBand}
-          ariaLabel={t("listings.price")}
-          active={band !== "any"}
-          options={priceBands}
-        />
-        <Select<NonNullable<PropertyQuery["sort"]>>
-          value={sort}
-          onChange={setSort}
-          ariaLabel={t("listings.sort")}
-          align="end"
-          icon={<ArrowUpDown size={14} />}
-          options={[
-            { value: "newest", label: t("listings.sortNewest") },
-            { value: "price_desc", label: t("listings.sortPriceDesc") },
-            { value: "price_asc", label: t("listings.sortPriceAsc") },
-            { value: "area_desc", label: t("listings.sortArea") },
-            { value: "dom_desc", label: t("listings.sortDom") },
+            { value: "projects" as View, label: <span className="inline-flex items-center gap-1.5"><FolderKanban size={13} />{t("prop.view.projects")}</span> },
+            { value: "properties" as View, label: <span className="inline-flex items-center gap-1.5"><Building2 size={13} />{t("prop.view.properties")}</span> },
           ]}
         />
       </div>
 
-      {isError ? (
-        <div className="card mt-4"><ErrorState error={error} onRetry={() => void refetch()} /></div>
-      ) : (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {isLoading && Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-72" />)}
-          {data?.items.map((p, i) => <ListingCard key={p.id} p={p} i={i} onOpen={() => setSelected(p)} />)}
-          {data && data.items.length === 0 && <div className="card col-span-full"><EmptyState title={t("listings.empty")} body={t("listings.emptyBody")} /></div>}
-        </div>
-      )}
-
-      {data && pages > 1 && (
-        <div className="mt-5 flex items-center justify-center gap-2">
-          <button className="icon-btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label={t("common.prev")}><ChevronLeft size={16} /></button>
-          <span className="tabular text-sm text-ink-2">{t("common.page", { page, pages })}</span>
-          <button className="icon-btn" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} aria-label={t("common.next")}><ChevronRight size={16} /></button>
-        </div>
-      )}
-
-      <AnimatePresence>{selected && <PropertyDrawer key={selected.id} property={selected} onClose={() => setSelected(null)} />}</AnimatePresence>
-      <AnimatePresence>{newOpen && <NewListingDialog onClose={closeNew} />}</AnimatePresence>
+      {view === "projects" ? <ProjectsView params={params} patch={patch} /> : <PropertyList />}
     </>
   );
 }

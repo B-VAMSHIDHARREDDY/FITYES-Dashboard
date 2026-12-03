@@ -295,6 +295,34 @@ body {
   scrollbar-color: var(--track) transparent;
 }
 
+/* horizontal strips (nav pills, tabs, chips) that scroll by swipe without showing a bar */
+.no-scrollbar {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Touch devices: iOS Safari zooms the page when a focused field's text is under 16px.
+   Unlayered on purpose so it wins over the size utilities (text-xs, text-sm) on inputs. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* Switching between the Projects tabs: each page mounts fresh, so everything except the shared
+   header bar (SubBar) fades in, and the header itself stays still. */
+@keyframes section-swap-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.section-swap > :not([data-subbar]) {
+  animation: section-swap-in 0.25s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -308,6 +336,7 @@ body {
    Same layout as the FITYES CRM sign-in page, recoloured with this app's chalk / ink / lime tokens. */
 .login {
   min-height: 100vh;
+  min-height: 100dvh; /* mobile: ignore the collapsing browser toolbar */
   background: var(--surface-solid);
   position: relative;
   overflow: hidden;
@@ -595,5 +624,56 @@ body {
   }
   .login-slashes {
     display: none;
+  }
+}
+@media (max-width: 480px) {
+  .login-top {
+    padding: 16px;
+  }
+  .login-logo {
+    font-size: 22px;
+  }
+  .login-center {
+    padding: 4px 12px 72px; /* bottom room for the floating theme button */
+  }
+  .login-photo {
+    min-height: 150px;
+  }
+  .login-form {
+    padding: 26px 20px 20px;
+  }
+  .login-form h1 {
+    font-size: 31px;
+  }
+  .login-form .eyebrow,
+  .login-form .lead {
+    font-size: 16px;
+  }
+  .login-form .lead {
+    margin-bottom: 28px;
+  }
+  .login-form .lbl {
+    font-size: 15px;
+  }
+  .login-input {
+    height: 48px;
+    padding: 0 14px 0 16px;
+    margin-bottom: 18px;
+  }
+  .login-input input {
+    font-size: 16px;
+  }
+  .signin {
+    margin-top: 28px;
+    height: 52px;
+    font-size: 18px;
+  }
+  .login-foot {
+    margin-top: 28px;
+    font-size: 14px;
+  }
+  .login-theme {
+    right: 12px;
+    bottom: 12px;
   }
 }

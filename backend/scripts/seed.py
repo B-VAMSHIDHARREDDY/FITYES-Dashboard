@@ -302,6 +302,22 @@ def add_partner_details(clients: list[Client]) -> None:
             setattr(c, r.choice(["street", "postal_code", "city", "invoice_paid_at"]), None)
 
 
+def add_asana_sample_partners(db: Session) -> None:
+    """The 10 made-up partners of the Asana sample (scripts/sample_partner_board.py) also on the partner list,
+    so a partner's detail page finds its Asana project in sample mode. Couples ("Mira & Jan Kowalski") are
+    listed under the first person. Own Random: the rest of the demo dataset stays unchanged."""
+    from scripts.sample_partner_board import CITIES, PARTNERS
+
+    r = random.Random(13)
+    for i, (partner, (city, _state, _cluster)) in enumerate(zip(PARTNERS, CITIES, strict=True)):
+        first, _, rest = partner.partition(" & ")
+        name = f"{first} {rest.split()[-1]}" if rest else partner
+        db.add(Client(name=name, kind=ClientKind.BUYER, email=f"{ascii_slug(name)}@partner-fityes.de",
+                      phone=f"+49 1{r.randint(51, 79)} {r.randint(1000000, 9999999)}",
+                      street=f"{r.choice(STREETS)} {r.randint(1, 140)}", postal_code=f"{r.randint(10000, 99999)}",
+                      city=city, invoice_paid_at=TODAY - timedelta(days=i * 3)))
+
+
 def seed(db: Session) -> None:
     rng.seed(42)  # deterministic dataset on every run
     seed_market(db)
@@ -377,6 +393,7 @@ def seed(db: Session) -> None:
     for deal in deals:
         if deal.stage in (DealStage.OFFER, DealStage.UNDER_CONTRACT) and rng.random() < 0.6:
             db.add(offer_activity(deal))
+    add_asana_sample_partners(db)
     db.commit()
 
 

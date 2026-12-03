@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { useSampleData } from "@/providers/useSampleData";
 import { useGlobalClickSounds } from "@/providers/useSound";
 
+import { PROJECT_SECTIONS } from "./projectSections";
 import { TopNav } from "./TopNav";
 
 export function AppShell() {
@@ -15,7 +16,10 @@ export function AppShell() {
   const location = useLocation();
   const outlet = useOutlet();
   // Animate between top-level sections only (not on query-string or sub-route changes).
-  const section = location.pathname.split("/")[1] || "desk";
+  // The Projects pages (Projects, Deals, Communications, Locations) count as one section: the shared
+  // header bar stays put while only the content under it fades in (`.section-swap` in index.css).
+  const projectTab = PROJECT_SECTIONS.some(({ to }) => location.pathname === to);
+  const section = projectTab ? "projects" : location.pathname.split("/")[1] || "desk";
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 pt-4 pb-16 sm:px-6">
@@ -42,7 +46,8 @@ export function AppShell() {
       </AnimatePresence>
       <AnimatePresence mode="wait" initial={false}>
         <motion.main
-          key={section + (location.pathname.split("/")[2] ?? "")}
+          key={section + (projectTab ? "" : location.pathname.split("/")[2] ?? "")}
+          className={projectTab ? "section-swap" : undefined}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}

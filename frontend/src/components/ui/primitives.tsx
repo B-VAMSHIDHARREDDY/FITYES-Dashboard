@@ -53,8 +53,8 @@ export function Avatar({ agent, size = 28 }: { agent: Pick<AgentRef, "name" | "a
 /* ---------- Card header ---------- */
 export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div>
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <div className="min-w-0">
         <h3 className="text-[15px] font-medium text-ink">{title}</h3>
         {subtitle && <p className="mt-0.5 text-xs text-ink-3">{subtitle}</p>}
       </div>
@@ -78,7 +78,7 @@ export function Segmented<T extends string | number>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="tablist" className="inline-flex rounded-full border border-line bg-surface-muted p-0.5">
+    <div role="tablist" className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full border border-line bg-surface-muted p-0.5">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -88,7 +88,7 @@ export function Segmented<T extends string | number>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative rounded-full font-medium transition-colors",
+              "relative shrink-0 rounded-full font-medium whitespace-nowrap transition-colors",
               size === "sm" ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs",
               active ? "text-brand-ink" : "text-ink-2 hover:text-ink",
             )}
